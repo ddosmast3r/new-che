@@ -8,18 +8,15 @@ const errors = [];
 let requests = 0;
 try {
   const context = await browser.newContext();
-  // Stub only the remote analytics service; test the real consent and event code.
+  // Metrika is switched off until the RKN notice is filed: the site must not contact it at all.
   await context.route('https://mc.yandex.ru/**', async (route) => {
     requests++;
-    await route.fulfill({ contentType: 'application/javascript', body: 'window.__ymCalls = []; window.ym = (...args) => window.__ymCalls.push(args);' });
+    await route.abort();
   });
   const page = await context.newPage();
   page.on('pageerror', (error) => errors.push(error.message));
   await page.goto(origin);
-  await page.locator('#cookie-banner').waitFor({ state: 'visible' });
-  assert.equal(requests, 0, 'Analytics loaded before consent');
-  await page.locator('[data-cookie="no"]').click();
-  assert.equal(requests, 0, 'Analytics loaded after rejection');
+  assert.equal(await page.locator('#cookie-banner, [data-cookie], [data-cookie-settings], a[href^="/privacy"]').count(), 0, 'Cookie banner or privacy links left on the page');
 
   const ids = await page.locator('[data-cat]').evaluateAll((nodes) => nodes.map((node) => node.dataset.cat));
   assert.equal(ids.length, 10);
@@ -49,40 +46,15 @@ try {
   await page.locator('[data-static-map]').evaluate((img) => img.decode());
   assert.equal((await context.cookies()).filter((cookie) => cookie.domain.includes('yandex')).length, 0, 'Map image set cross-site cookies');
 
-  await page.locator('[data-cookie-settings]').click();
-  await page.locator('[data-cookie="yes"]').click();
-  await page.waitForFunction(() => window.__ymCalls?.filter((call) => call[1] === 'init').length === 2);
-  assert.equal(requests, 1);
-  await page.evaluate(() => {
-    const link = document.querySelector('[data-phone-link]');
-    link.addEventListener('click', (event) => event.preventDefault(), { once: true });
-    link.click();
-  });
-  const goals = await page.evaluate(() => window.__ymCalls.filter((call) => call[1] === 'reachGoal').map((call) => call[2]));
-  assert.deepEqual(goals, ['click_phone', 'make-call']);
-  await page.waitForFunction(() => performance.getEntriesByType('resource').some((entry) => entry.name.endsWith('/assets/js/vendor/web-vitals.js')));
-  await page.locator('[data-cat="cold"]').click();
-  await page.evaluate(() => {
-    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
-    document.dispatchEvent(new Event('visibilitychange'));
-  });
-  await page.waitForFunction(() => window.__ymCalls.some((call) => call[1] === 'params' && call[2].web_vitals?.LCP));
-  assert.equal(await page.evaluate(() => window.__ymCalls.some((call) => call[1] === 'params' && call[2].web_vitals?.CLS)), true);
-  await page.evaluate(() => { delete document.visibilityState; });
-
   const second = await context.newPage();
   second.on('pageerror', (error) => errors.push(error.message));
-  await second.goto(`${origin}/privacy.html`);
-  await second.waitForFunction(() => window.__ymCalls?.filter((call) => call[1] === 'init').length === 2);
-  await second.locator('[data-cookie-settings]').click();
-  await second.locator('[data-cookie="no"]').click();
-  await page.waitForFunction(() => window.__ymCalls?.filter((call) => call[1] === 'destruct').length === 2);
-  assert.equal(await second.evaluate(() => window.__ymCalls.filter((call) => call[1] === 'destruct').length), 2);
-  const previousCount = requests;
-  await second.goto(`${origin}/seo-audit-missing-20261007`);
-  assert.equal((await second.locator('h1').innerText()).replace(/\s/g, ' '), 'Страница не найдена');
-  assert.equal(requests, previousCount, '404 ignored a saved rejection');
-  console.log('Consent, goals, privacy, 404 and cross-tab revocation: OK');
+  for (const path of ['/privacy.html', '/seo-audit-missing-20261007']) {
+    const response = await second.goto(`${origin}${path}`);
+    assert.equal(response.status(), 404, `${path} should be 404`);
+    assert.equal((await second.locator('h1').innerText()).replace(/\s/g, ' '), 'Страница не найдена');
+  }
+  assert.equal(requests, 0, 'Metrika requested');
+  console.log('No Metrika, no cookie banner, privacy page and 404: OK');
 
   const noJS = await browser.newContext({ javaScriptEnabled: false, viewport: { width: 390, height: 844 } });
   const plain = await noJS.newPage();
