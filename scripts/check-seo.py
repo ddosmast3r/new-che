@@ -119,7 +119,7 @@ if args.url:
             return None
 
     opener = urllib.request.build_opener(NoRedirect)
-    cases = [('/', 200, None), ('/privacy.html', 404, None), ('/robots.txt', 200, None), ('/sitemap.xml', 200, None),
+    cases = [('/', 200, None), ('/privacy.html', 200, None), ('/robots.txt', 200, None), ('/sitemap.xml', 200, None),
              ('/index.html', 301, 'https://cheshashlik.ru/'), ('/menu', 301, 'https://cheshashlik.ru/#menu'),
              ('/menu/', 301, 'https://cheshashlik.ru/#menu'), ('/menu/index.html', 301, 'https://cheshashlik.ru/#menu'),
              ('/shashlyk/', 301, 'https://cheshashlik.ru/#menu'), ('/privacy/', 301, 'https://cheshashlik.ru/privacy.html'),
