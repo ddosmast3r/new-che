@@ -14,12 +14,21 @@ const esc = (value) => String(value).replace(/[&<>"']/g, (c) => ({ '&': '&amp;',
 const money = (value) => value == null
   ? '<span class="price--ask">цену уточняйте</span>'
   : `<span class="price">${esc(String(value).replace(/\B(?=(\d{3})+(?!\d))/g, ' '))} <small>руб.</small></span>`;
-const row = (item) => `<div class="row"><span class="row__name">${esc(item.name)}</span><span class="w">${esc(item.w || '')}</span>${money(item.price)}${item.desc ? `<span class="row__desc">${esc(item.desc)}</span>` : ''}</div>`;
-const card = (item, seal = true) => `<article class="dish">
+const portion = (item) => `<span class="w">${esc(item.w || '')}</span>${money(item.price)}`;
+const row = (item) => `<div class="row"><span class="row__name">${esc(item.name)}</span>${portion(item)}${item.desc ? `<span class="row__desc">${esc(item.desc)}</span>` : ''}</div>`;
+const dishPrices = (item) => item.variants
+  ? `<span class="dish__variants">${item.variants.map((variant) =>
+    `<span class="dish__variant"><span>${esc(variant.name)}</span>${portion(variant)}</span>`
+  ).join('')}</span>`
+  : portion(item);
+const offer = (item) => ({ '@type': 'Offer', price: item.price, priceCurrency: 'RUB' });
+const offers = (item) => item.variants
+  ? item.variants.map((variant) => ({ ...offer(variant), name: `${variant.name}, ${variant.w}` }))
+  : item.price == null ? undefined : offer(item);
+const card = (item, seal = true) => `<article class="dish${item.variants ? ' dish--variants' : ''}">
   <button type="button" class="window window--zoom" data-photo="${esc(item.img)}" aria-label="Открыть фото: ${esc(item.name)}"><img src="${imagePath}${esc(item.img)}-640.webp" srcset="${imagePath}${esc(item.img)}-320.webp 320w, ${imagePath}${esc(item.img)}-640.webp 640w" sizes="(max-width: 560px) 116px, (max-width: 860px) calc(100vw - 80px), 400px" alt="${esc(item.name)}" width="667" height="667" loading="lazy" decoding="async">${seal && item.chef ? '<span class="seal">Шеф советует</span>' : ''}</button>
-  <h4 class="dish__name">${esc(item.name)}</h4>
-  ${item.desc ? `<p class="dish__desc">${esc(item.desc)}</p>` : ''}
-  <div class="dish__foot"><span class="w">${esc(item.w || '')}</span>${money(item.price)}</div>
+  <h4 class="dish__name">${esc(item.name)}</h4>${item.desc ? `\n  <p class="dish__desc">${esc(item.desc)}</p>` : ''}
+  <div class="dish__foot">${dishPrices(item)}</div>
 </article>`;
 
 // «Выбор шефа» открыт первым; плашка внутри него не нужна.
@@ -106,7 +115,7 @@ const restaurant = {
         '@type': 'MenuItem', name: item.name,
         ...(item.desc ? { description: item.desc } : {}),
         ...(item.img ? { image: `${site.url}${imagePath}${item.img}.jpg` } : {}),
-        ...(item.price != null ? { offers: { '@type': 'Offer', price: item.price, priceCurrency: 'RUB' } } : {}),
+        offers: offers(item),
       })),
     })),
   },

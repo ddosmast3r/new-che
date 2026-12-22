@@ -218,11 +218,6 @@
   });
 
   /* ---------- меню ---------- */
-  const fmt = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
-  const priceHtml = (p) => (p === null || p === undefined)
-    ? '<span class="price--ask">цену уточняйте</span>'
-    : `<span class="price">${esc(fmt(p))} <small>руб.</small></span>`;
-
   const CATS = [MENU.chef, ...MENU.kitchen];
   const state = { cat: CATS[0].id };
   const nav = $('#menu-nav');
@@ -282,8 +277,9 @@
     const b = e.target.closest('[data-photo]');
     if (!b) return;
     const it = CATS.find((c) => c.id === state.cat).items.find((i) => i.img === b.dataset.photo);
+    const prices = $('.dish__foot', b.closest('.dish')).innerHTML;
     showPhoto(IMG + it.img + '.jpg', it.name,
-      `<span class="photo__name">${esc(it.name)}</span><span class="w">${esc(it.w || '')}</span>${priceHtml(it.price)}`, false);
+      `<span class="photo__name">${esc(it.name)}</span>${prices}`, false);
   });
   // фото интерьера открываются и из галереи, и из шапки
   document.addEventListener('click', (e) => {
